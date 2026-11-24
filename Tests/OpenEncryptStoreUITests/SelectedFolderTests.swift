@@ -11,14 +11,14 @@ final class SelectedFolderTests: XCTestCase {
 
     private func choose(_ path: URL, in app: XCUIApplication, confirm: String) throws {
         app.activate()
-        let button = app.buttons[confirm].firstMatch
+        let button = app.windows.buttons[confirm].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15), "File panel missing")
         app.typeKey("g", modifierFlags: [.command, .shift])
         app.typeText(path.path)
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         app.activate()
-        button.click()
+        app.typeKey(.return, modifierFlags: [])
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: button)
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed)
     }
@@ -32,8 +32,18 @@ final class SelectedFolderTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         defer { app.terminate() }
-        let drop = app.buttons["Choose files or folders"]
+        let appWindow = app.windows.firstMatch
+        let drop = appWindow.buttons["Choose files or folders"]
         XCTAssertTrue(drop.waitForExistence(timeout: 12))
+        let screen = try XCTUnwrap(NSScreen.main).frame
+        func moveTitleBar(_ window: XCUIElement, by horizontalOffset: CGFloat) {
+            let titleBar = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                .withOffset(CGVector(dx: 0, dy: 14))
+            titleBar.click(forDuration: 0.2, thenDragTo: titleBar.withOffset(
+                CGVector(dx: horizontalOffset, dy: 0)
+            ))
+        }
+        moveTitleBar(appWindow, by: screen.maxX - appWindow.frame.maxX - 8)
 
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         finder.activate()
@@ -45,23 +55,22 @@ final class SelectedFolderTests: XCTestCase {
         XCTAssertTrue(window.waitForExistence(timeout: 12))
         defer { if window.exists { window.buttons[XCUIIdentifierCloseWindow].click() } }
 
-        // Keep the disposable Finder window clear of the app's drop target.
-        let titleBar = window.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0))
-            .withOffset(CGVector(dx: 0, dy: 14))
-        let desiredRightEdge = drop.frame.midX - 80
-        titleBar.click(forDuration: 0.2, thenDragTo: titleBar.withOffset(
-            CGVector(dx: desiredRightEdge - window.frame.maxX, dy: 0)
-        ))
-        app.activate()
-        finder.activate()
+        // Both drag endpoints must be on screen and outside the other window.
+        moveTitleBar(window, by: screen.minX + 8 - window.frame.minX)
         let file = window.descendants(matching: .any).matching(
             NSPredicate(format: "label == %@ OR value == %@ OR title == %@", source.lastPathComponent,
                         source.lastPathComponent, source.lastPathComponent)
         ).firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: 12))
         let center = CGVector(dx: 0.5, dy: 0.5)
-        file.coordinate(withNormalizedOffset: center).click(
-            forDuration: 0.3, thenDragTo: drop.coordinate(withNormalizedOffset: center)
+        let target = drop.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        let start = file.coordinate(withNormalizedOffset: center)
+        print("Finder window \(window.frame), source \(start.screenPoint), app window \(appWindow.frame), destination \(target.screenPoint)")
+        XCTAssertTrue(screen.contains(start.screenPoint))
+        XCTAssertTrue(screen.contains(target.screenPoint))
+        XCTAssertFalse(window.frame.contains(target.screenPoint), "Finder covers the drop destination")
+        start.click(
+            forDuration: 0.35, thenDragTo: target, withVelocity: .default, thenHoldForDuration: 0.5
         )
         XCTAssertTrue(app.secureTextFields.element(boundBy: 1).waitForExistence(timeout: 12))
         XCTAssertTrue(app.buttons["Encrypt 1 File"].exists)
