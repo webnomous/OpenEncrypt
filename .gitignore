@@ -1,0 +1,29 @@
+# Build products
+.build/
+build/
+*.app
+*.dSYM
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+.swiftpm/
+DerivedData/
+
+# Never commit encrypted test output or local files
+*.oenc
+!portable/tests/fixtures/mac-v1.oenc
+!portable/tests/fixtures/mac-folder-v1.oenc
+.DS_Store
+._*
+
+# Portable builds and local test environments
+__pycache__/
+*.pyc
+.venv/
+/portable/cache/
+/portable/stage/
+/portable/dist/
+/portable/ci-cache/
+/portable/ci-stage/
+/portable/ci-output/
+/portable/CI unpacked/

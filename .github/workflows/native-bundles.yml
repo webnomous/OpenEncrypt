@@ -1,0 +1,60 @@
+name: Native bundle checks
+
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    defaults:
+      run:
+        working-directory: portable
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: windows-2025
+            platform: windows
+          - host: ubuntu-24.04
+            platform: linux
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Assemble the target bundle from digest-locked inputs
+        run: python packaging/bundle.py ${{ matrix.platform }} --cache ci-cache --stage ci-stage --output ci-output
+      - name: Extract and exercise the Windows distribution
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive -LiteralPath ci-output/OpenEncrypt-Windows-x64-preview.zip -DestinationPath 'CI unpacked'
+          $app = (Resolve-Path 'CI unpacked/OpenEncrypt').Path
+          $env:TCL_LIBRARY = Join-Path $app 'runtime/tcl/tcl8.6'
+          $env:TK_LIBRARY = Join-Path $app 'runtime/tcl/tk8.6'
+          & (Join-Path $app 'OpenEncrypt-cli.cmd') --help
+          if ($LASTEXITCODE -ne 0) { throw 'Windows launcher failed' }
+          & (Join-Path $app 'runtime/python.exe') -I -B -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { throw 'Windows bundle tests failed' }
+          & (Join-Path $app 'runtime/python.exe') -I -B packaging/qa/native_gui.py tests/fixtures/mac-v1.oenc
+          if ($LASTEXITCODE -ne 0) { throw 'Windows GUI test failed' }
+      - name: Extract and exercise the Linux distribution
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir 'CI unpacked'
+          tar -xzf ci-output/OpenEncrypt-Linux-Tails-x86_64-preview.tar.gz -C 'CI unpacked'
+          app="$PWD/CI unpacked/OpenEncrypt"
+          export TCL_LIBRARY="$app/runtime/lib/tcl9.0"
+          export TK_LIBRARY="$app/runtime/lib/tk9.0"
+          "$app/OpenEncrypt.sh" --help
+          "$app/runtime/bin/python3" -I -B -m unittest discover -s tests -v
+          xvfb-run -a "$app/runtime/bin/python3" -I -B packaging/qa/native_gui.py tests/fixtures/mac-v1.oenc
