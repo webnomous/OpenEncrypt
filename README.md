@@ -56,6 +56,8 @@ banner, and `./scripts/audit.sh` fails.
 
 **Local builds.** The build script produces an ad hoc-signed app for development on your Mac. For public downloads and release status, see [OpenEncrypt](https://openencrypt.app/download).
 
+For a public Apple silicon disk image, run `sh scripts/package-macos.sh --help` from the release checkout. The script builds the drag-to-Applications image with your Developer ID Application identity, submits it with a Keychain profile, and verifies the Apple ticket and Gatekeeper assessments before writing the release file.
+
 ## Use
 
 1. **Drop files or folders** on the window. OpenEncrypt checks each file's first bytes, so
