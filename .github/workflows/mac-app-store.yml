@@ -33,6 +33,22 @@ jobs:
           persist-credentials: false
       - name: Verify the Swift core
         run: sh scripts/test.sh --configuration release
+      - name: Fit the Store window on the hosted display
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          killall Dock || true
+          swift - <<'SWIFT'
+          import CoreGraphics
+          let display = CGMainDisplayID()
+          let options = [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary
+          let modes = CGDisplayCopyAllDisplayModes(display, options) as? [CGDisplayMode] ?? []
+          if let mode = modes.filter({ $0.width >= 1280 && $0.height >= 900 })
+              .min(by: { $0.width * $0.height < $1.width * $1.height }) {
+              print("Display mode", mode.width, mode.height, CGDisplaySetDisplayMode(display, mode, nil).rawValue)
+          } else {
+              print("Available display modes", modes.map { "\($0.width)x\($0.height)" })
+          }
+          SWIFT
       - name: Exercise the sandboxed app on macOS
         run: |
           xcodebuild test \
