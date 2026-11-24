@@ -93,6 +93,10 @@ final class SelectedFolderTests: XCTestCase {
         try choose(original, in: app, confirm: "Add")
         let fields = app.secureTextFields
         XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 15))
+        let screenshot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        screenshot.name = "OpenEncrypt-Store-window"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
         for i in 0..<2 {
             let field = fields.element(boundBy: i)
             field.click()
