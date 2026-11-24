@@ -69,16 +69,15 @@ public enum FileCrypter {
         if info.st_mode & S_IFMT == S_IFDIR {
             // A partial output inside its source would itself be enumerated by the archive.
             if selectedDirectory != nil {
-                var ancestor = outputDirectory.resolvingSymlinksInPath().standardizedFileURL
-                while true {
+                var components = outputDirectory.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+                while !components.isEmpty {
+                    let ancestor = NSString.path(withComponents: components)
                     var parentInfo = stat()
-                    if stat(ancestor.path, &parentInfo) == 0,
+                    if stat(ancestor, &parentInfo) == 0,
                        parentInfo.st_dev == info.st_dev, parentInfo.st_ino == info.st_ino {
                         throw OpenEncryptError.unsupportedItem("choose a destination outside the folder being encrypted")
                     }
-                    let parent = ancestor.deletingLastPathComponent()
-                    guard parent.path != ancestor.path, !parent.path.isEmpty else { break }
-                    ancestor = parent
+                    components.removeLast()
                 }
             }
             return try encryptFolder(source, name: input.lastPathComponent, password: password,

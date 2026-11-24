@@ -45,6 +45,11 @@ struct FileCrypterTests {
         let restored = try FileCrypter.decrypt(encrypted, password: Self.password, outputDirectory: restoredFolder)
         #expect(try Data(contentsOf: restored) == bytes)
         #expect(try contents(inputFolder) == ["sample.txt"])
+        let sealedFolder = try FileCrypter.encrypt(inputFolder, password: Self.password,
+                                                   options: Self.options(), outputDirectory: encryptedFolder).output
+        let restoredTree = try FileCrypter.decrypt(sealedFolder, password: Self.password, outputDirectory: restoredFolder)
+        #expect(try Data(contentsOf: restoredTree.appendingPathComponent("sample.txt")) == bytes)
+        #expect(try contents(inputFolder) == ["sample.txt"])
         for destination in [inputFolder, try subdir("nested-link")] {
             if destination != inputFolder {
                 try FileManager.default.removeItem(at: destination)
