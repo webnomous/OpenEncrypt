@@ -36,7 +36,11 @@ def main():
                 time.sleep(0.02)
             assert not window.busy, "GUI worker did not finish"
             restored = folder / "mac-fixture.txt"
-            assert window.status.get() == "Saved to " + str(restored)
+            status = window.status.get()
+            assert status.startswith("Saved to "), status
+            # Windows can return both short and long names for the same temp directory.
+            reported = Path(status.removeprefix("Saved to "))
+            assert reported.samefile(restored), f"{reported} differs from {restored}"
             assert restored.read_bytes() == b"This harmless interoperability fixture was written by the original Swift core.\n"
             assert window.password.get() == ""
         finally:
