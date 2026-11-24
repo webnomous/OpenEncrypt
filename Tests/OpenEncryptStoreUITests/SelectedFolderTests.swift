@@ -11,7 +11,7 @@ final class SelectedFolderTests: XCTestCase {
 
     private func choose(_ path: URL, in app: XCUIApplication, confirm: String) throws {
         app.activate()
-        let button = app.windows.buttons[confirm].firstMatch
+        let button = app.dialogs["open-panel"].buttons[confirm].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15), "File panel missing")
         app.typeKey("g", modifierFlags: [.command, .shift])
         app.typeText(path.path)
