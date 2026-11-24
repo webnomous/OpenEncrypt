@@ -1,0 +1,105 @@
+name: Verify packaged disk images
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published OpenEncrypt preview tag
+        required: true
+        default: v1.0.0-preview.1
+        type: string
+permissions:
+  contents: read
+jobs:
+  disc:
+    if: github.event_name == 'workflow_dispatch' || (github.event.release.prerelease && github.event.release.tag_name == 'v1.0.0-preview.1')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: windows-2025
+            platform: Windows-x64
+            sha256: e0855d2696bb3489a057a199c7cc8c6f984ac5bec5d31597d0b2f2e361518aad
+          - host: ubuntu-24.04
+            platform: Linux-x86_64
+            sha256: ffba3368734dd8a1d988bc6cb60391a8407aa81ae5d3925f5a2356219d93a40b
+          - host: ubuntu-24.04
+            platform: Tails-x86_64
+            sha256: e33afc21009aa120db6989ee85909e41141dfc6f50faa1c1c4c163c183efcbc6
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      PLATFORM: ${{ matrix.platform }}
+      EXPECTED_SHA256: ${{ matrix.sha256 }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Download and verify the exact released image
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TAG" in v1.0.0-preview.1) ;; *) exit 1 ;; esac
+          asset="OpenEncrypt-${TAG#v}-$PLATFORM.iso"
+          curl --fail --location --retry 3 --output released.iso "https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/$asset"
+          printf '%s  released.iso\n' "$EXPECTED_SHA256" | sha256sum --check -
+      - name: Mount and run Windows application
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iso = (Resolve-Path 'released.iso').Path
+          $image = Mount-DiskImage -ImagePath $iso -PassThru -Access ReadOnly
+          try {
+            $drive = ($image | Get-Volume).DriveLetter
+            if (-not $drive) {throw 'The image has no drive letter'}
+            $disc = "${drive}:\"
+            & (Join-Path $disc 'OpenEncrypt-cli.cmd') --help
+            if ($LASTEXITCODE -ne 0) { throw 'Command launcher failed' }
+            & (Join-Path $disc 'OpenEncrypt.cmd')
+            $gui = $null
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Milliseconds 500
+              $gui = Get-Process -Name pythonw -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $disc 'runtime/pythonw.exe') -and $_.MainWindowTitle -eq 'OpenEncrypt' } | Select-Object -First 1
+              if ($gui) { break }
+            }
+            if (-not $gui) {throw 'Mounted GUI never displayed its OpenEncrypt window'}
+            $null = $gui.CloseMainWindow()
+            if (-not $gui.WaitForExit(10000)) { throw 'Mounted GUI did not close' }
+            $env:TCL_LIBRARY = Join-Path $disc 'runtime/tcl/tcl8.6'
+            $env:TK_LIBRARY = Join-Path $disc 'runtime/tcl/tk8.6'
+            $python = Join-Path $disc 'runtime/python.exe'
+            & $python -I -B portable/packaging/qa/native_gui.py portable/tests/fixtures/mac-v1.oenc
+            if ($LASTEXITCODE -ne 0) {throw 'Native Mac fixture GUI decryption failed'}
+            & $python -I -B portable/packaging/qa/release_folder_roundtrip.py
+            if ($LASTEXITCODE -ne 0) {throw 'Production folder round-trip failed'}
+          } finally {
+            Dismount-DiskImage -ImagePath $iso
+          }
+      - name: Mount and run Linux portable application
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir mounted unpacked
+          sudo mount -t udf -o loop,ro,noexec released.iso mounted
+          trap 'sudo umount mounted' EXIT
+          sh mounted/OpenEncrypt.sh --help
+          xvfb-run -a sh -c '
+            set -eu
+            sh mounted/OpenEncrypt.sh &
+            app=$!
+            trap "kill $app 2>/dev/null || true" EXIT
+            for i in $(seq 1 40); do
+              if xwininfo -root -tree | grep -q "\"OpenEncrypt\""; then exit 0; fi
+              sleep 1
+            done
+            exit 1
+          '
+          tar -xzf mounted/OpenEncrypt.tar.gz -C unpacked
+          app="$PWD/unpacked/OpenEncrypt"
+          export TCL_LIBRARY="$app/runtime/lib/tcl9.0" TK_LIBRARY="$app/runtime/lib/tk9.0"
+          xvfb-run -a "$app/runtime/bin/python3" -I -B portable/packaging/qa/native_gui.py portable/tests/fixtures/mac-v1.oenc
+          "$app/runtime/bin/python3" -I -B portable/packaging/qa/release_folder_roundtrip.py
