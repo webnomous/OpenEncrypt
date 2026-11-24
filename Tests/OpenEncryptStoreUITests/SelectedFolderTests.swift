@@ -14,7 +14,13 @@ final class SelectedFolderTests: XCTestCase {
         let button = app.dialogs["open-panel"].buttons[confirm].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15), "File panel missing")
         app.typeKey("g", modifierFlags: [.command, .shift])
-        app.typeText(path.path)
+        // XCUI gives each synthesized event a deadline. Container paths can be long.
+        var remainder = path.path[...]
+        while !remainder.isEmpty {
+            let chunk = remainder.prefix(24)
+            app.typeText(String(chunk))
+            remainder.removeFirst(chunk.count)
+        }
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         app.activate()
@@ -24,6 +30,7 @@ final class SelectedFolderTests: XCTestCase {
     }
 
     private func attachWindow(_ app: XCUIApplication, name: String) throws {
+        guard ProcessInfo.processInfo.environment["OPENENCRYPT_CAPTURE_WINDOWS"] == "1" else { return }
         let window = app.windows["OpenEncrypt"]
         let frame = window.frame
         let windowList = try XCTUnwrap(CGWindowListCopyWindowInfo(
@@ -46,13 +53,31 @@ final class SelectedFolderTests: XCTestCase {
         background.ignoresMouseEvents = true
         background.order(.below, relativeTo: windowID)
         defer { background.orderOut(nil) }
-        let screenshot = XCTAttachment(screenshot: window.screenshot())
+        let screenshot: XCTAttachment
+        if let index = NSScreen.screens.firstIndex(where: { $0.frame.contains(CGPoint(x: neutralFrame.midX, y: neutralFrame.midY)) }),
+           index > 0, index < XCUIScreen.screens.count {
+            // XCTest's window screenshot fails for displays with a negative global origin.
+            // Keep only the app crop from this display, using its native backing resolution.
+            let display = NSScreen.screens[index]
+            let image = try XCTUnwrap(NSBitmapImageRep(data: XCUIScreen.screens[index].screenshot().pngRepresentation)?.cgImage)
+            let scaleX = CGFloat(image.width) / display.frame.width
+            let scaleY = CGFloat(image.height) / display.frame.height
+            let crop = CGRect(x: (neutralFrame.minX - display.frame.minX) * scaleX,
+                              y: (display.frame.maxY - neutralFrame.maxY) * scaleY,
+                              width: neutralFrame.width * scaleX, height: neutralFrame.height * scaleY)
+            let windowImage = try XCTUnwrap(image.cropping(to: crop.integral))
+            let data = try XCTUnwrap(NSBitmapImageRep(cgImage: windowImage).representation(using: .png, properties: [:]))
+            screenshot = XCTAttachment(data: data, uniformTypeIdentifier: "public.png")
+        } else {
+            screenshot = XCTAttachment(screenshot: window.screenshot())
+        }
         screenshot.name = name
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
 
     private func positionForCapture(_ window: XCUIElement) throws {
+        guard ProcessInfo.processInfo.environment["OPENENCRYPT_CAPTURE_WINDOWS"] == "1" else { return }
         let primary = try XCTUnwrap(NSScreen.screens.first)
         guard let retina = NSScreen.screens.first(where: { $0.backingScaleFactor >= 2 }),
               retina.visibleFrame.height >= window.frame.height else { return }
@@ -144,13 +169,20 @@ final class SelectedFolderTests: XCTestCase {
         try choose(source, in: app, confirm: "Add")
         let fields = app.secureTextFields
         XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 15))
+        // Use the app's visibility control to verify focus and both synthetic inputs.
+        app.buttons["eye"].click()
+        let visible = app.textFields
         for i in 0..<2 {
-            let field = fields.element(boundBy: i)
+            let field = visible.element(boundBy: i)
             field.click()
+            app.typeKey("a", modifierFlags: .command)
             field.typeText(password)
+            XCTAssertEqual(field.value as? String, password)
         }
+        app.buttons["eye.slash"].click()
         let encrypt = app.buttons["Encrypt 1 Item"]
-        XCTAssertTrue(encrypt.isEnabled)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == YES"), object: encrypt)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
         try attachWindow(app, name: "01-queued")
         app.activate()
         app.typeKey(.return, modifierFlags: [])
@@ -168,6 +200,7 @@ final class SelectedFolderTests: XCTestCase {
         let field = fields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.click()
+        app.typeKey("a", modifierFlags: .command)
         field.typeText(password)
         let decrypt = app.buttons["Decrypt 1 File"]
         XCTAssertTrue(decrypt.isEnabled)

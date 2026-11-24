@@ -50,6 +50,8 @@ jobs:
           }
           SWIFT
       - name: Exercise the sandboxed app on macOS
+        env:
+          TEST_RUNNER_OPENENCRYPT_CAPTURE_WINDOWS: '1'
         run: |
           xcodebuild test \
             -project OpenEncryptStore.xcodeproj -scheme OpenEncryptStore \
