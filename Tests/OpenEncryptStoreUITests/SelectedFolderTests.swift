@@ -23,6 +23,13 @@ final class SelectedFolderTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed)
     }
 
+    private func attachWindow(_ app: XCUIApplication, name: String) {
+        let screenshot = XCTAttachment(screenshot: app.windows["OpenEncrypt"].screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
     func testFinderDragProvidesAccessToTheSelectedFile() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("OpenEncrypt-Drop-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -78,7 +85,7 @@ final class SelectedFolderTests: XCTestCase {
 
     func testEncryptAndRestoreReadOnlyInputUsingSelectedFolders() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("OpenEncrypt-UI-" + UUID().uuidString)
-        let source = root.appendingPathComponent("read-only")
+        let source = root.appendingPathComponent("Project Atlas")
         let encrypted = root.appendingPathComponent("encrypted")
         let restored = root.appendingPathComponent("restored")
         for url in [source, encrypted, restored] {
@@ -88,7 +95,7 @@ final class SelectedFolderTests: XCTestCase {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: source.path)
             try? FileManager.default.removeItem(at: root)
         }
-        let original = source.appendingPathComponent("example.txt")
+        let original = source.appendingPathComponent("Meeting notes.txt")
         let bytes = Data("Harmless Store GUI fixture".utf8)
         try bytes.write(to: original)
         try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: original.path)
@@ -99,20 +106,17 @@ final class SelectedFolderTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Offline"].waitForExistence(timeout: 12))
         let password = "a safe public test passphrase"
         app.typeKey("o", modifierFlags: .command)
-        try choose(original, in: app, confirm: "Add")
+        try choose(source, in: app, confirm: "Add")
         let fields = app.secureTextFields
         XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 15))
-        let screenshot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        screenshot.name = "OpenEncrypt-Store-window"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
         for i in 0..<2 {
             let field = fields.element(boundBy: i)
             field.click()
             field.typeText(password)
         }
-        let encrypt = app.buttons["Encrypt 1 File"]
+        let encrypt = app.buttons["Encrypt 1 Item"]
         XCTAssertTrue(encrypt.isEnabled)
+        attachWindow(app, name: "01-queued")
         app.activate()
         app.typeKey(.return, modifierFlags: [])
         try choose(encrypted, in: app, confirm: "Use Folder")
@@ -122,6 +126,7 @@ final class SelectedFolderTests: XCTestCase {
         XCTAssertEqual(entries.count, 1)
         let sealed = try XCTUnwrap(entries.first)
         XCTAssertEqual(sealed.pathExtension, "oenc")
+        attachWindow(app, name: "02-encrypted")
         clear.click()
         app.typeKey("o", modifierFlags: .command)
         try choose(sealed, in: app, confirm: "Add")
@@ -135,8 +140,11 @@ final class SelectedFolderTests: XCTestCase {
         app.typeKey(.return, modifierFlags: [])
         try choose(restored, in: app, confirm: "Use Folder")
         XCTAssertTrue(clear.waitForExistence(timeout: 60))
-        XCTAssertEqual(try Data(contentsOf: restored.appendingPathComponent(original.lastPathComponent)), bytes)
+        let restoredFile = restored.appendingPathComponent(source.lastPathComponent)
+            .appendingPathComponent(original.lastPathComponent)
+        XCTAssertEqual(try Data(contentsOf: restoredFile), bytes)
         XCTAssertEqual(try Data(contentsOf: original), bytes)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: source.path), ["example.txt"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: source.path), [original.lastPathComponent])
+        attachWindow(app, name: "03-restored")
     }
 }
