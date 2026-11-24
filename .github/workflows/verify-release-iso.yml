@@ -2,6 +2,12 @@ name: Verify packaged disk images
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/verify-release-iso.yml
+      - portable/packaging/qa/native_gui.py
+      - portable/packaging/qa/release_folder_roundtrip.py
   workflow_dispatch:
     inputs:
       release_tag:
@@ -13,7 +19,7 @@ permissions:
   contents: read
 jobs:
   disc:
-    if: github.event_name == 'workflow_dispatch' || (github.event.release.prerelease && github.event.release.tag_name == 'v1.0.0-preview.1')
+    if: github.event_name != 'release' || (github.event.release.prerelease && github.event.release.tag_name == 'v1.0.0-preview.1')
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +36,7 @@ jobs:
     runs-on: ${{ matrix.host }}
     timeout-minutes: 20
     env:
-      TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      TAG: ${{ inputs.release_tag || github.event.release.tag_name || 'v1.0.0-preview.1' }}
       PLATFORM: ${{ matrix.platform }}
       EXPECTED_SHA256: ${{ matrix.sha256 }}
     steps:
@@ -83,15 +89,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if ! command -v xwininfo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends x11-utils
+          fi
           mkdir mounted unpacked
           sudo mount -t udf -o loop,ro,noexec released.iso mounted
           trap 'sudo umount mounted' EXIT
           sh mounted/OpenEncrypt.sh --help
-          xvfb-run -a sh -c '
+          xvfb-run -a bash -c '
             set -eu
-            sh mounted/OpenEncrypt.sh &
+            # The launcher owns a child Python process. Stop and reap the entire
+            # process group before releasing the read-only disk.
+            setsid sh mounted/OpenEncrypt.sh &
             app=$!
-            trap "kill $app 2>/dev/null || true" EXIT
+            cleanup() {
+              kill -TERM -- "-$app" 2>/dev/null || true
+              wait "$app" 2>/dev/null || true
+            }
+            trap cleanup EXIT
             for i in $(seq 1 40); do
               if xwininfo -root -tree | grep -q "\"OpenEncrypt\""; then exit 0; fi
               sleep 1
