@@ -30,6 +30,7 @@ final class AppModel {
         let mode: Mode
         var isFolder = false
         var state: State
+        var selection: FileSelection? = nil
     }
 
     // Everything here lives in memory only and is gone when the app quits.
@@ -75,25 +76,26 @@ final class AppModel {
         case rejected(String)
     }
 
-    func add(_ urls: [URL]) {
+    func add(_ urls: [URL], fromOpenPanel: Bool = false) {
         passwordJustCleared = false
-        let fresh = urls.filter { url in
-            url.isFileURL && !items.contains { $0.url == url && !$0.state.isFinished }
+        let fresh = urls.map { FileSelection($0, fromOpenPanel: fromOpenPanel) }.filter { selection in
+            selection.url.isFileURL && !items.contains { $0.url == selection.url && !$0.state.isFinished }
         }
         guard !fresh.isEmpty else { return }
         // Reading a file's first bytes can block (network volumes, files still in iCloud),
         // so files are classified off the main thread.
         Task.detached(priority: .userInitiated) { [weak self] in
-            let classified = fresh.map { ($0, Self.classify($0)) }
+            let classified = fresh.map { ($0, Self.classify($0.url)) }
             await self?.append(classified)
         }
     }
 
-    private func append(_ classified: [(URL, Classification)]) {
-        for (url, kind) in classified where !items.contains(where: { $0.url == url && !$0.state.isFinished }) {
+    private func append(_ classified: [(FileSelection, Classification)]) {
+        for (selection, kind) in classified where !items.contains(where: { $0.url == selection.url && !$0.state.isFinished }) {
+            let url = selection.url
             switch kind {
-            case .encrypt(let folder): items.append(Item(url: url, mode: .encrypt, isFolder: folder, state: .pending))
-            case .decrypt: items.append(Item(url: url, mode: .decrypt, state: .pending))
+            case .encrypt(let folder): items.append(Item(url: url, mode: .encrypt, isFolder: folder, state: .pending, selection: selection))
+            case .decrypt: items.append(Item(url: url, mode: .decrypt, state: .pending, selection: selection))
             case .rejected(let reason): items.append(Item(url: url, mode: .encrypt, state: .failed(reason)))
             }
         }
@@ -126,6 +128,9 @@ final class AppModel {
 
     /// Why the main button is disabled, or nil when ready.
     var blockingReason: String? {
+        #if APP_STORE
+        if !lockdown.networkBlocked { return "Offline protection is unavailable. File operations are disabled." }
+        #endif
         if !selfTestPassed { return "Self-test failed. Encryption is disabled on this machine." }
         if pendingItems.isEmpty { return items.isEmpty ? "Drop files or folders to begin." : "Drop more to continue." }
         if password.isEmpty { return "Enter a password." }
@@ -185,8 +190,35 @@ final class AppModel {
 
     // MARK: Run
 
+    #if APP_STORE
+    func chooseInputs() {
+        guard !isRunning else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        panel.treatsFilePackagesAsDirectories = false
+        panel.prompt = "Add"
+        panel.message = "Choose files or folders to encrypt, or .oenc files to restore."
+        if panel.runModal() == .OK { add(panel.urls, fromOpenPanel: true) }
+    }
+    #endif
+
     func start() {
         guard canStart else { return }
+        #if APP_STORE
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Use Folder"
+        panel.message = "Choose where to save this batch of encrypted or restored files."
+        panel.directoryURL = pendingItems.first?.url.deletingLastPathComponent()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let destination: FileSelection? = FileSelection(url, fromOpenPanel: true)
+        #else
+        let destination: FileSelection? = nil
+        #endif
         let secret = SecureBytes(password)
         // Drop the UI's copies of the password right away.
         password = ""
@@ -215,12 +247,12 @@ final class AppModel {
                     switch job.mode {
                     case .encrypt:
                         let result = try FileCrypter.encrypt(job.url, password: secret, options: options,
-                                                             progress: progress, cancel: token)
+                                                             outputDirectory: destination?.url, progress: progress, cancel: token)
                         state = .done(result.output, originalDeleted: result.originalDeleted,
                                       keptReason: result.originalKeptReason)
                     case .decrypt:
                         let output = try FileCrypter.decrypt(job.url, password: secret,
-                                                             progress: progress, cancel: token)
+                                                             outputDirectory: destination?.url, progress: progress, cancel: token)
                         state = .done(output, originalDeleted: false, keptReason: nil)
                     }
                 } catch OpenEncryptError.cancelled {
@@ -230,6 +262,7 @@ final class AppModel {
                 }
                 await self?.set(state, for: job.id)
             }
+            withExtendedLifetime(destination) {}
             await self?.finishRun()
         }
     }
@@ -242,6 +275,7 @@ final class AppModel {
     private func set(_ state: State, for id: Item.ID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         items[index].state = state
+        if state.isFinished { items[index].selection = nil }
     }
 
     private func apply(_ update: CryptoProgress, to id: Item.ID) {

@@ -53,19 +53,34 @@ public enum FileCrypter {
     // MARK: Encrypt
 
     /// Encrypts a file, or a folder or package with everything inside it, into a new `.oenc`
-    /// file next to it.
+    /// file in the selected output directory, or beside the input by default.
     public static func encrypt(
         _ input: URL,
         password: SecureBytes,
         options: EncryptOptions = EncryptOptions(),
+        outputDirectory selectedDirectory: URL? = nil,
         progress: ProgressHandler = { _ in },
         cancel: CancellationToken = CancellationToken()
     ) throws -> EncryptResult {
         let source = input.resolvingSymlinksInPath()
-        let outputDirectory = input.deletingLastPathComponent()
+        let outputDirectory = selectedDirectory ?? input.deletingLastPathComponent()
         var info = stat()
         guard stat(source.path, &info) == 0 else { throw OpenEncryptError.unreadable(String(cString: strerror(errno))) }
         if info.st_mode & S_IFMT == S_IFDIR {
+            // A partial output inside its source would itself be enumerated by the archive.
+            if selectedDirectory != nil {
+                var ancestor = outputDirectory.resolvingSymlinksInPath().standardizedFileURL
+                while true {
+                    var parentInfo = stat()
+                    if stat(ancestor.path, &parentInfo) == 0,
+                       parentInfo.st_dev == info.st_dev, parentInfo.st_ino == info.st_ino {
+                        throw OpenEncryptError.unsupportedItem("choose a destination outside the folder being encrypted")
+                    }
+                    let parent = ancestor.deletingLastPathComponent()
+                    guard parent.path != ancestor.path, !parent.path.isEmpty else { break }
+                    ancestor = parent
+                }
+            }
             return try encryptFolder(source, name: input.lastPathComponent, password: password,
                                      outputDirectory: outputDirectory, options: options,
                                      progress: progress, cancel: cancel)

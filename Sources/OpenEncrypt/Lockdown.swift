@@ -1,5 +1,8 @@
 import Darwin
 import Foundation
+#if APP_STORE
+import Security
+#endif
 
 struct LockdownStatus: Sendable {
     /// The kernel sandbox (no networking, no writes to the app's own state/cache folders) was applied.
@@ -13,11 +16,27 @@ enum Lockdown {
     static func engage() -> LockdownStatus {
         disableCoreDumps()
         keepPreferencesInMemory()
+        #if APP_STORE
+        // macOS applies App Sandbox before main. A Store build never installs a custom profile.
+        guard let task = SecTaskCreateFromSelf(nil) else {
+            return LockdownStatus(sandboxApplied: false, networkBlocked: false)
+        }
+        func enabled(_ key: String) -> Bool {
+            SecTaskCopyValueForEntitlement(task, key as CFString, nil) as? Bool == true
+        }
+        let sandboxed = enabled("com.apple.security.app-sandbox")
+        let offline = sandboxed && !enabled("com.apple.security.network.client")
+            && !enabled("com.apple.security.network.server") && networkIsBlocked()
+        return LockdownStatus(sandboxApplied: sandboxed, networkBlocked: offline)
+        #else
         let traces = traceLocations()
         removeTraces(traces) // left over from a crash or an older version
         let applied = applySandbox(denyingWritesTo: traces)
         return LockdownStatus(sandboxApplied: applied, networkBlocked: networkIsBlocked())
+        #endif
     }
+
+    #if !APP_STORE
 
     /// Seatbelt profile: everything a normal app may do, except
     ///  - any networking: connecting, listening or sending on any socket (TCP, UDP, IP,
@@ -80,6 +99,8 @@ enum Lockdown {
         return result == 0
     }
 
+    #endif
+
     /// Asks the kernel for permission to address the loopback interface. A UDP "connect"
     /// sends no packets; it only fails with EPERM when the sandbox forbids networking.
     static func networkIsBlocked() -> Bool {
@@ -116,6 +137,7 @@ enum Lockdown {
         ])
     }
 
+    #if !APP_STORE
     /// Resolves a per-user system folder (e.g. /var/folders/…/C) to its real path,
     /// which is what the kernel sandbox matches against.
     private static func systemDirectory(_ name: Int32) -> String? {
@@ -130,4 +152,5 @@ enum Lockdown {
     private static func escape(_ path: String) -> String {
         path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
     }
+    #endif
 }

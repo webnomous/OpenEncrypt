@@ -4,6 +4,7 @@ build/
 *.app
 *.dSYM
 *.xcodeproj/
+!OpenEncryptStore.xcodeproj/
 *.xcworkspace/
 xcuserdata/
 .swiftpm/

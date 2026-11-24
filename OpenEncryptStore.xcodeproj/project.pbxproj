@@ -1,0 +1,76 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		100000000000000000000001 /* Project */ = {
+			isa = PBXProject;
+			attributes = { LastUpgradeCheck = 2700; TargetAttributes = {100000000000000000000003 = { CreatedOnToolsVersion = 27.2; ProvisioningStyle = Automatic; };};};
+			buildConfigurationList = 100000000000000000000010;
+			developmentRegion = en;
+			knownRegions = (en, Base);
+			mainGroup = 100000000000000000000002;
+			packageReferences = (100000000000000000000005);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 100000000000000000000008;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (100000000000000000000003, 200000000000000000000001);
+		};
+		100000000000000000000002 /* Source */ = { isa = PBXGroup; children = (100000000000000000000004, 100000000000000000000013, 100000000000000000000014, 10000000000000000000001B, 200000000000000000000002, 100000000000000000000008); sourceTree = "<group>"; };
+		100000000000000000000003 /* OpenEncryptStore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 100000000000000000000011;
+			buildPhases = (10000000000000000000000A, 10000000000000000000000B, 10000000000000000000000C);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (100000000000000000000004);
+			name = OpenEncryptStore;
+			packageProductDependencies = (100000000000000000000006);
+			productName = OpenEncrypt;
+			productReference = 100000000000000000000007;
+			productType = "com.apple.product-type.application";
+		};
+		100000000000000000000004 /* macOS user interface */ = { isa = PBXFileSystemSynchronizedRootGroup; path = Sources/OpenEncrypt; sourceTree = "<group>"; };
+		100000000000000000000005 /* Local Swift package */ = { isa = XCLocalSwiftPackageReference; relativePath = "."; };
+		100000000000000000000006 /* OpenEncryptCore */ = { isa = XCSwiftPackageProductDependency; package = 100000000000000000000005; productName = OpenEncryptCore; };
+		100000000000000000000007 /* OpenEncrypt.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenEncrypt.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		100000000000000000000008 /* Products */ = { isa = PBXGroup; children = (100000000000000000000007, 200000000000000000000003); name = Products; sourceTree = "<group>"; };
+		100000000000000000000009 /* Core in Frameworks */ = { isa = PBXBuildFile; productRef = 100000000000000000000006; };
+		10000000000000000000000A /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		10000000000000000000000B /* Frameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000009); runOnlyForDeploymentPostprocessing = 0; };
+		10000000000000000000000C /* Resources */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000015, 100000000000000000000016); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000010 /* Project configurations */ = { isa = XCConfigurationList; buildConfigurations = (100000000000000000000017, 100000000000000000000018); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		100000000000000000000011 /* App configurations */ = { isa = XCConfigurationList; buildConfigurations = (100000000000000000000019, 10000000000000000000001A); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		100000000000000000000013 /* Icon */ = { isa = PBXFileReference; lastKnownFileType = image.icns; path = Resources/AppIcon.icns; sourceTree = "<group>"; };
+		100000000000000000000014 /* Privacy manifest */ = { isa = PBXFileReference; lastKnownFileType = text.xml; path = Store/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		100000000000000000000015 /* Icon in Resources */ = { isa = PBXBuildFile; fileRef = 100000000000000000000013; };
+		100000000000000000000016 /* Privacy manifest in Resources */ = { isa = PBXBuildFile; fileRef = 100000000000000000000014; };
+		100000000000000000000017 /* Debug */ = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; SWIFT_VERSION = 6.0; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+		100000000000000000000018 /* Release */ = { isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; SWIFT_VERSION = 6.0; CLANG_ENABLE_MODULES = YES; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; };
+		100000000000000000000019 /* Debug */ = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 10000000000000000000001B; buildSettings = {}; };
+		10000000000000000000001A /* Release */ = { isa = XCBuildConfiguration; name = Release; baseConfigurationReference = 10000000000000000000001B; buildSettings = {}; };
+		10000000000000000000001B /* Store build settings */ = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Store/OpenEncrypt.xcconfig; sourceTree = "<group>"; };
+		200000000000000000000001 /* Store UI tests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 200000000000000000000004;
+			buildPhases = (200000000000000000000005);
+			buildRules = ();
+			dependencies = (200000000000000000000006);
+			fileSystemSynchronizedGroups = (200000000000000000000002);
+			name = OpenEncryptStoreUITests;
+			productName = OpenEncryptStoreUITests;
+			productReference = 200000000000000000000003;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		200000000000000000000002 /* UI test source */ = { isa = PBXFileSystemSynchronizedRootGroup; path = Tests/OpenEncryptStoreUITests; sourceTree = "<group>"; };
+		200000000000000000000003 /* UI test bundle */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenEncryptStoreUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		200000000000000000000004 /* Test configurations */ = { isa = XCConfigurationList; buildConfigurations = (200000000000000000000007, 200000000000000000000008); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		200000000000000000000005 /* Test sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		200000000000000000000006 /* Application dependency */ = { isa = PBXTargetDependency; target = 100000000000000000000003; };
+		200000000000000000000007 /* Debug */ = { isa = XCBuildConfiguration; name = Debug; buildSettings = { GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = org.openencrypt.OpenEncrypt.StoreUITests; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = OpenEncryptStore; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = YXFBQMYR8N; }; };
+		200000000000000000000008 /* Release */ = { isa = XCBuildConfiguration; name = Release; buildSettings = { GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = org.openencrypt.OpenEncrypt.StoreUITests; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = OpenEncryptStore; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = YXFBQMYR8N; }; };
+	};
+	rootObject = 100000000000000000000001;
+}

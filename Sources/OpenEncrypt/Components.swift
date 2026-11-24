@@ -13,8 +13,13 @@ struct DropZone: View {
                 .foregroundStyle(isTargeted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .symbolEffect(.bounce, value: isTargeted)
                 .contentTransition(.symbolEffect(.replace))
+            #if APP_STORE
+            Text(isTargeted ? "Release to add" : compact ? "Choose or drop more" : "Choose or drop files or folders")
+                .font(compact ? .subheadline.weight(.semibold) : .headline)
+            #else
             Text(isTargeted ? "Release to add" : compact ? "Drop more" : "Drop files or folders here")
                 .font(compact ? .subheadline.weight(.semibold) : .headline)
+            #endif
             if !compact {
                 Text("Any file or folder · Any size · Never leaves this Mac")
                     .font(.caption)
@@ -319,8 +324,13 @@ struct StatusFooter: View {
                 Label("Network lock unavailable", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
             }
+            #if APP_STORE
+            Label("No history", systemImage: "externaldrive.badge.xmark")
+                .help("OpenEncrypt keeps no history of your files or passwords.")
+            #else
             Label("Nothing saved", systemImage: "externaldrive.badge.xmark")
                 .help("No settings, history, logs or caches are written to disk.")
+            #endif
             Label("Argon2id · AES-256 + ChaCha20", systemImage: "checkmark.shield")
                 .help("Argon2id (2 GiB) key derivation; each chunk sealed with AES-256-GCM and ChaCha20-Poly1305.")
         }

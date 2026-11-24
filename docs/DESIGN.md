@@ -246,8 +246,7 @@ password can write one:
 | `mlock` + `memset_s` | Password bytes are kept out of swap and zeroed after use (best effort; Swift `String`s typed into the UI can't be wiped) |
 | Clipboard copy | This Mac only (no Universal Clipboard), marked concealed for clipboard managers, cleared after 60 s |
 
-App Sandbox wasn't used, deliberately. It would put a quarantine attribute (with the app name
-and a timestamp) on every file the app writes, and create `~/Library/Containers/<bundle id>`.
+The direct edition applies its own Seatbelt profile. The Mac App Store target uses Apple’s App Sandbox and the hardened runtime. It has user-selected read/write access and can restore executable items inside user-selected folders. It requests neither incoming nor outgoing network access. At launch it checks the signed sandbox entitlements and verifies an outbound UDP connect is denied before enabling file operations. macOS creates a sandbox container and can maintain its own records. The app retains user-selected access only while needed, with no saved security-scoped bookmarks.
 
 ## Threat model
 

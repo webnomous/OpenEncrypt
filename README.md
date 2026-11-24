@@ -4,6 +4,10 @@ OpenEncrypt encrypts a file or folder locally with a password. The original macO
 
 ## Mac app
 
+The [Mac App Store Xcode project](OpenEncryptStore.xcodeproj) uses Apple’s App Sandbox. Choose or drop inputs, enter a password, and choose the folder for the encrypted or restored output. OpenEncrypt holds access to those locations only while processing the selection. The Store edition checks that outbound networking is denied before enabling file operations. Select **OpenEncrypt → Privacy Policy** to read the offline notice.
+
+To build the Store edition, open `OpenEncryptStore.xcodeproj` in Xcode and select the **OpenEncryptStore** scheme. The Swift package and shell scripts described below build the direct edition, which writes beside each input by default.
+
 Drop any file or folder on the window, type a password, and get an encrypted copy. Drop the
 encrypted file back on to restore it.
 
@@ -60,7 +64,7 @@ banner, and `./scripts/audit.sh` fails.
    one. Write it down: there is no recovery, no back door and no reset.
 3. Press **Encrypt** (or **Decrypt**).
 
-Encrypted files appear next to the originals with names like `q3k8x2m9v4b7n6c5z6dw.oenc`.
+The direct edition saves next to each original. The Store edition saves in the folder you choose. Encrypted files have names like `q3k8x2m9v4b7n6c5z6dw.oenc`.
 Decrypting restores the original name. An existing file or folder is never overwritten; you get
 `name 2.ext` instead. As soon as a batch starts, the password is cleared from the app's fields.
 If a `.oenc` file was downloaded, its quarantine flag carries over to the decrypted file, so

@@ -69,10 +69,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "About OpenEncrypt",
                         action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        #if APP_STORE
+        let notice = appMenu.addItem(withTitle: "Privacy Policy", action: #selector(showPrivacyPolicy), keyEquivalent: "")
+        notice.target = self
+        #endif
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide OpenEncrypt", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(withTitle: "Quit OpenEncrypt", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         main.addItem(submenuItem(appMenu))
+
+        #if APP_STORE
+        let file = NSMenu(title: "File")
+        let open = file.addItem(withTitle: "Choose Files or Folders…", action: #selector(chooseInputs), keyEquivalent: "o")
+        open.target = self
+        main.addItem(submenuItem(file))
+        #endif
 
         // Only the basic editing commands: no spelling/substitution toggles that persist settings.
         let edit = NSMenu(title: "Edit")
@@ -92,6 +103,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         main.addItem(submenuItem(windowMenu))
         return main
     }
+
+    #if APP_STORE
+    @objc private func chooseInputs() { model.chooseInputs() }
+
+    @objc private func showPrivacyPolicy() {
+        let alert = NSAlert()
+        alert.messageText = "OpenEncrypt Privacy Policy"
+        alert.informativeText = """
+        Webnomous, LLC collects no data from OpenEncrypt. The app encrypts and restores the files and folders you select on your Mac. It has no account, analytics, advertising, or network access. Webnomous never receives your files, filenames, or passwords.
+
+        OpenEncrypt saves output in the folder you choose. It keeps no file history. If you copy a generated password, it is available on this Mac’s clipboard and is cleared after 60 seconds if it is still there. macOS may maintain its own system records.
+
+        If you email info@webnomous.com for support, Webnomous receives your message and email address. Keep passwords and private files out of support messages.
+        """
+        alert.addButton(withTitle: "Done")
+        alert.runModal()
+    }
+    #endif
 
     private func submenuItem(_ menu: NSMenu) -> NSMenuItem {
         let item = NSMenuItem()

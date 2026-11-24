@@ -29,6 +29,34 @@ struct FileCrypterTests {
         return url
     }
 
+    @Test func selectedDestinationKeepsReadOnlyInputsInPlace() throws {
+        let inputFolder = try subdir("read-only")
+        let original = inputFolder.appendingPathComponent("sample.txt")
+        let bytes = Data("Selected destination fixture".utf8)
+        try bytes.write(to: original)
+        #expect(chmod(original.path, 0o444) == 0)
+        #expect(chmod(inputFolder.path, 0o555) == 0)
+        defer { _ = chmod(inputFolder.path, 0o755) }
+        let encryptedFolder = try subdir("encrypted")
+        let restoredFolder = try subdir("restored")
+        let encrypted = try FileCrypter.encrypt(original, password: Self.password, options: Self.options(),
+                                                outputDirectory: encryptedFolder).output
+        #expect(encrypted.deletingLastPathComponent().path == encryptedFolder.path)
+        let restored = try FileCrypter.decrypt(encrypted, password: Self.password, outputDirectory: restoredFolder)
+        #expect(try Data(contentsOf: restored) == bytes)
+        #expect(try contents(inputFolder) == ["sample.txt"])
+        for destination in [inputFolder, try subdir("nested-link")] {
+            if destination != inputFolder {
+                try FileManager.default.removeItem(at: destination)
+                try FileManager.default.createSymbolicLink(at: destination, withDestinationURL: inputFolder)
+            }
+            #expect(throws: OpenEncryptError.self) {
+                try FileCrypter.encrypt(inputFolder, password: Self.password, options: Self.options(),
+                                        outputDirectory: destination)
+            }
+        }
+    }
+
     func extendedAttributeNames(_ url: URL) -> [String] {
         let size = listxattr(url.path, nil, 0, 0)
         guard size > 0 else { return [] }
