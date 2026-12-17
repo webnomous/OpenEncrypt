@@ -16,15 +16,18 @@ class Window:
         self.busy = False
         self.results = Queue()
         root.title("OpenEncrypt")
-        root.minsize(480, 370)
-        self.frame = ttk.Frame(root, padding=24)
+        # A wrapped path must not push the primary action off a short desktop.
+        compact = root.winfo_screenheight() <= 540
+        root.minsize(480, 320 if compact else 370)
+        self.frame = ttk.Frame(root, padding=10 if compact else 24)
         self.frame.grid(sticky="nsew")
         root.columnconfigure(0, weight=1)
         root.rowconfigure(0, weight=1)
         self.frame.columnconfigure(0, weight=1)
 
-        ttk.Label(self.frame, text="OpenEncrypt", font=("TkDefaultFont", 20, "bold")).grid(sticky="w")
-        ttk.Label(self.frame, text="Choose a file or folder. Your original stays in place.").grid(sticky="w", pady=(2, 14))
+        if not compact:
+            ttk.Label(self.frame, text="OpenEncrypt", font=("TkDefaultFont", 20, "bold")).grid(sticky="w")
+            ttk.Label(self.frame, text="Choose a file or folder. Your original stays in place.").grid(sticky="w", pady=(2, 14))
         buttons = ttk.Frame(self.frame)
         buttons.grid(sticky="w")
         self.file_button = ttk.Button(buttons, text="Choose file", command=lambda: self.select(False))
@@ -32,7 +35,14 @@ class Window:
         self.file_button.pack(side="left", padx=(0, 8))
         self.folder_button.pack(side="left")
         self.selected = tk.StringVar(value="No item selected")
-        ttk.Label(self.frame, textvariable=self.selected, wraplength=450).grid(sticky="w", pady=(8, 14))
+        if compact:
+            # Keep the full path keyboard-accessible, with the filename in view.
+            path = ttk.Entry(self.frame, textvariable=self.selected, state="readonly",
+                             width=1, exportselection=False)
+            path.grid(sticky="ew", pady=(6, 6))
+            self.selected.trace_add("write", lambda *_: root.after_idle(path.xview_moveto, 1))
+        else:
+            ttk.Label(self.frame, textvariable=self.selected, wraplength=450).grid(sticky="w", pady=(8, 14))
         ttk.Label(self.frame, text="Password").grid(sticky="w")
         self.password = ttk.Entry(self.frame, show="•", width=40)
         self.password.grid(sticky="ew", pady=(2, 6))

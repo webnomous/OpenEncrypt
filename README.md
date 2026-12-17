@@ -2,6 +2,8 @@
 
 OpenEncrypt encrypts a file or folder locally with a password. The original macOS app uses Swift. The [portable development preview](portable/README.md) implements the same version 1 file format for Windows, Linux and Tails.
 
+[RISC-V Linux test results](docs/risc-v.md) show how we restored five Mac files under emulation and fixed a small-screen layout bug. The report includes before-and-after screenshots, a repeatable test and an [illustrated recovery guide (PDF)](docs/risc-v-guide.pdf).
+
 ## Mac app
 
 The [Mac App Store Xcode project](OpenEncryptStore.xcodeproj) uses Apple’s App Sandbox. Choose or drop inputs, enter a password, and choose the folder for the encrypted or restored output. OpenEncrypt holds access to those locations only while processing the selection. The Store edition checks that outbound networking is denied before enabling file operations. Select **OpenEncrypt → Privacy Policy** to read the offline notice.
