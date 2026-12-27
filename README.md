@@ -151,6 +151,12 @@ standard (RFC 9106, RFC 8439, NIST SP 800-38D, RFC 5869), and the Argon2 impleme
 the official test vectors. Even so, review the code before trusting it with anything that
 matters. See [SECURITY.md](SECURITY.md) to report a problem.
 
+## Sponsors
+
+Localized with [localize.dev](https://uselocalize.dev).
+
+[See all OpenEncrypt sponsors](https://openencrypt.app/#sponsors).
+
 ## License
 
 [MIT](LICENSE). Copyright © 2026 Webnomous, LLC.
