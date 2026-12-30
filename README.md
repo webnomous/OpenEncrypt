@@ -155,6 +155,8 @@ matters. See [SECURITY.md](SECURITY.md) to report a problem.
 
 Localized with [localize.dev](https://uselocalize.dev).
 
+[![Translated with Transglot](https://api.transglot.ai/badge/webnomous/openencrypt.svg)](https://transglot.ai)
+
 [See all OpenEncrypt sponsors](https://openencrypt.app/#sponsors).
 
 ## License
